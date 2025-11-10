@@ -1,0 +1,57 @@
+# Development and build artifacts
+_build/
+deps/
+.elixir_ls/
+.vscode/
+.idea/
+
+# Testing
+cover/
+test/
+
+# Documentation
+doc/
+docs/
+
+# Git
+.git/
+.gitignore
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# IDE
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Temporary files
+tmp/
+temp/
+
+# Node modules (if any)
+node_modules/
+npm-debug.log*
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Benchmark tool
+benchmark_tool/.venv/
+benchmark_tool/__pycache__/
+
+# Documentation
+API_DOCUMENTATION.md
+IMPLEMENTATION_SUMMARY.md
+test_api.sh
