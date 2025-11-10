@@ -22,9 +22,9 @@ config :zapier_triggers, ZapierTriggersWeb.Endpoint,
   pubsub_server: ZapierTriggers.PubSub,
   live_view: [signing_salt: "kI41mfwr"]
 
-# Configures Elixir's Logger with JSON formatting
-config :logger, :default_formatter,
-  format: {LoggerJSON.Formatters.BasicLogger, :format},
+# Configures Elixir's Logger
+config :logger, :console,
+  format: "$time $metadata[$level] $message\n",
   metadata: [:request_id, :organization_id, :event_id]
 
 # Filter sensitive parameters from logs
