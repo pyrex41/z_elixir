@@ -25,57 +25,44 @@ defmodule ZapierTriggersWeb.Plugs.Authenticate do
     end
   end
 
+  @cache_ttl :timer.minutes(5)
+
   defp authenticate_api_key(conn, api_key) do
-    # Extract the hash portion from the API key for lookup
-    # API keys are in format: zap_live_<hash> or zap_test_<hash>
-    hash_key = extract_hash_key(api_key)
+    # Hash the API key using the same fast hash function
+    api_key_hash = Organization.hash_api_key_fast(api_key)
 
-    case Repo.get_by(Organization, api_key_hash: hash_key) do
-      %Organization{} = org ->
-        # Verify the full API key against the stored hash
-        if Organization.verify_api_key(org, api_key) do
-          conn
-          |> assign(:current_organization, org)
-          |> put_private(:organization_id, org.id)
-        else
-          unauthorized(conn)
-        end
+    # Try to get org_id from cache first
+    cache_key = "auth:#{api_key_hash}"
 
-      nil ->
-        # Check if any organization has this API key (slower fallback)
-        case authenticate_by_verification(api_key) do
-          {:ok, org} ->
+    case Cachex.get(:auth_cache, cache_key) do
+      {:ok, org_id} when not is_nil(org_id) ->
+        # Cache hit! Load org by primary key (very fast)
+        case Repo.get(Organization, org_id) do
+          %Organization{} = org ->
             conn
             |> assign(:current_organization, org)
             |> put_private(:organization_id, org.id)
 
-          :error ->
+          nil ->
+            # Org was deleted, clear cache and fail
+            Cachex.del(:auth_cache, cache_key)
             unauthorized(conn)
         end
-    end
-  end
 
-  defp extract_hash_key(api_key) do
-    # For now, we'll use the API key directly as the lookup key
-    # When we implement key generation, we'll hash it properly
-    api_key
-  end
+      _ ->
+        # Cache miss - do the lookup and cache the result
+        case Repo.get_by(Organization, api_key_hash: api_key_hash) do
+          %Organization{} = org ->
+            # Cache the org_id for future requests
+            Cachex.put(:auth_cache, cache_key, org.id, ttl: @cache_ttl)
 
-  defp authenticate_by_verification(api_key) do
-    # Fallback: try to verify against all organizations
-    # This is slower but handles cases where the hash doesn't match
-    case Repo.all(Organization) do
-      [] ->
-        :error
+            conn
+            |> assign(:current_organization, org)
+            |> put_private(:organization_id, org.id)
 
-      orgs ->
-        Enum.find_value(orgs, :error, fn org ->
-          if Organization.verify_api_key(org, api_key) do
-            {:ok, org}
-          else
-            false
-          end
-        end)
+          nil ->
+            unauthorized(conn)
+        end
     end
   end
 

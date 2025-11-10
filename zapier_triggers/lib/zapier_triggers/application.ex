@@ -15,7 +15,9 @@ defmodule ZapierTriggers.Application do
       # Oban job queue (Postgres-backed)
       {Oban, Application.fetch_env!(:zapier_triggers, Oban)},
       # Cachex for deduplication with 24-hour TTL
-      {Cachex, name: :dedup_cache},
+      Supervisor.child_spec({Cachex, name: :dedup_cache}, id: :dedup_cache),
+      # Cachex for authentication caching (5 minute TTL for performance)
+      Supervisor.child_spec({Cachex, name: :auth_cache}, id: :auth_cache),
       # Start to serve requests, typically the last entry
       ZapierTriggersWeb.Endpoint
     ]

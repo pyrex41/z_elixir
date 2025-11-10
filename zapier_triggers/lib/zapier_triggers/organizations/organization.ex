@@ -58,15 +58,26 @@ defmodule ZapierTriggers.Organizations.Organization do
 
       api_key ->
         changeset
-        |> put_change(:api_key_hash, Bcrypt.hash_pwd_salt(api_key))
+        |> put_change(:api_key_hash, hash_api_key_fast(api_key))
         |> delete_change(:api_key)
     end
   end
 
   @doc """
-  Verifies an API key against the stored hash.
+  Hashes an API key using SHA256.
+  Fast hashing is appropriate for API keys since they are system-generated
+  random strings, not user-chosen passwords.
+  """
+  def hash_api_key_fast(api_key) when is_binary(api_key) do
+    :crypto.hash(:sha256, api_key)
+    |> Base.encode16(case: :lower)
+  end
+
+  @doc """
+  Verifies an API key against the stored hash using constant-time comparison.
   """
   def verify_api_key(%__MODULE__{} = organization, api_key) do
-    Bcrypt.verify_pass(api_key, organization.api_key_hash)
+    computed_hash = hash_api_key_fast(api_key)
+    Plug.Crypto.secure_compare(computed_hash, organization.api_key_hash)
   end
 end
